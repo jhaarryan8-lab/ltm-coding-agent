@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LTM // Memory & Decision Ledger</title>
+  <style>
+    :root {
+      --bg: #0b0d10;
+      --panel: #12151a;
+      --panel-alt: #161a21;
+      --border: #222730;
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --amber: #f59e0b;
+      --emerald: #10b981;
+      --crimson: #ef4444;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 13px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 24px;
+      border-bottom: 1px solid var(--border);
+      background: var(--panel);
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+    .brand span.tag {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--muted);
+      border: 1px solid var(--border);
+      padding: 2px 6px;
+      border-radius: 3px;
+    }
+    .actions { display: flex; align-items: center; gap: 10px; }
+    .pill {
+      font-family: var(--mono);
+      font-size: 11px;
+      padding: 3px 8px;
+      border-radius: 3px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+    }
+    .pill.ok { color: var(--emerald); border-color: rgba(16, 185, 129, 0.35); }
+    .pill.bad { color: var(--crimson); border-color: rgba(239, 68, 68, 0.35); }
+    button {
+      font-family: var(--sans);
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text);
+      background: var(--panel-alt);
+      border: 1px solid var(--border);
+      padding: 5px 12px;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+    button:hover { border-color: var(--muted); }
+    main {
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: 20px 24px;
+      display: grid;
+      gap: 16px;
+    }
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+    }
+    .kpi {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      padding: 14px 16px;
+      border-radius: 4px;
+    }
+    .kpi-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+    .kpi-val {
+      font-family: var(--mono);
+      font-size: 22px;
+      font-weight: 600;
+    }
+    .workspace {
+      display: grid;
+      grid-template-columns: 1.2fr 1fr;
+      gap: 16px;
+    }
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      overflow: hidden;
+    }
+    .panel-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 16px;
+      border-bottom: 1px solid var(--border);
+      background: var(--panel-alt);
+    }
+    .panel-title {
+      font-size: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+    }
+    .tabs { display: flex; gap: 4px; }
+    .tab {
+      font-family: var(--mono);
+      font-size: 11px;
+      padding: 4px 8px;
+      border-radius: 3px;
+      color: var(--muted);
+      cursor: pointer;
+      border: 1px solid transparent;
+    }
+    .tab.active {
+      color: var(--amber);
+      border-color: rgba(245, 158, 11, 0.35);
+      background: rgba(245, 158, 11, 0.06);
+    }
+    table { width: 100%; border-collapse: collapse; }
+    th, td {
+      text-align: left;
+      padding: 9px 16px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    th {
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    td.mono { font-family: var(--mono); font-size: 12px; }
+    .empty { padding: 28px 16px; text-align: center; color: var(--muted); font-family: var(--mono); }
+    .trace-list { display: flex; flex-direction: column; }
+    .trace-item {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+      display: grid;
+      gap: 4px;
+    }
+    .trace-top {
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--mono);
+      font-size: 12px;
+    }
+    .trace-hash {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--muted);
+    }
+    .project-bar {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 14px 16px;
+      display: grid;
+      gap: 12px;
+    }
+    .project-form {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    input[type="text"] {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 12px;
+      padding: 6px 10px;
+      border-radius: 4px;
+      min-width: 240px;
+      outline: none;
+    }
+    input[type="text"]:focus { border-color: var(--amber); }
+    button.primary {
+      background: rgba(245, 158, 11, 0.14);
+      border-color: rgba(245, 158, 11, 0.45);
+      color: var(--amber);
+    }
+    .key-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 10px 12px;
+      font-family: var(--mono);
+      font-size: 12px;
+      display: none;
+      gap: 6px;
+    }
+    .key-box.visible { display: grid; }
+    .key-val { color: var(--emerald); word-break: break-all; }
+    .curl-hint { color: var(--muted); font-size: 11px; word-break: break-all; }
+    @media (max-width: 960px) {
+      .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+      .workspace { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span>LTM // CODING AGENT</span>
+      <span class="tag">5-LAYER MEMORY</span>
+    </div>
+    <div class="actions">
+      <span id="chain-pill" class="pill">CHECKING CHAIN...</span>
+      <button onclick="runCompact()">Compact</button>
+      <button onclick="refresh()">Refresh</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="project-bar">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <span class="panel-title">Project &amp; Local Agent API Generator</span>
+        <span id="project-count" class="pill" style="color:var(--muted)">0 PROJECTS</span>
+      </div>
+      <div class="project-form">
+        <input type="text" id="project-name" placeholder="Project name (e.g. payment-service)" />
+        <button class="primary" onclick="createProject()">+ Generate API Key</button>
+      </div>
+      <div id="key-box" class="key-box">
+        <div>API KEY: <span id="generated-key" class="key-val"></span></div>
+        <div id="curl-hint" class="curl-hint"></div>
+      </div>
+      <div id="projects-list"></div>
+    </section>
+
+    <section class="project-bar">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <span class="panel-title">Multi-Node Federation // Cross-Agent Access &amp; Merge</span>
+        <span id="grant-count" class="pill" style="color:var(--muted)">0 GRANTS</span>
+      </div>
+      <div class="project-form">
+        <input type="text" id="grant-source" placeholder="Source Project ID (PROJ-...)" />
+        <input type="text" id="grant-target" placeholder="Target Agent Project ID (PROJ-...)" />
+        <button class="primary" onclick="grantAccess()">Grant Access</button>
+        <button onclick="mergeMemory()">Merge Memory</button>
+      </div>
+      <div id="grants-list"></div>
+    </section>
+
+    <section class="kpi-grid">
+      <div class="kpi">
+        <div class="kpi-label">Active Semantic Facts</div>
+        <div class="kpi-val" id="kpi-facts">-</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">Stale Fact Rate</div>
+        <div class="kpi-val" id="kpi-stale">-</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">Permanent Episodic (T3)</div>
+        <div class="kpi-val" id="kpi-perm">-</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">Decision Traces</div>
+        <div class="kpi-val" id="kpi-traces">-</div>
+      </div>
+    </section>
+
+    <section class="workspace">
+      <div class="panel">
+        <div class="panel-head">
+          <span class="panel-title">Memory Layers</span>
+          <div class="tabs">
+            <span class="tab active" onclick="setTab('semantic', this)">L1 Semantic</span>
+            <span class="tab" onclick="setTab('episodic', this)">L2 Episodic</span>
+            <span class="tab" onclick="setTab('procedural', this)">L3 Procedural</span>
+          </div>
+        </div>
+        <div id="memory-body"></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <span class="panel-title">Decision Traceability Ledger</span>
+          <span class="pill" style="color: var(--muted)">SHA-256 CHAIN</span>
+        </div>
+        <div id="trace-body" class="trace-list"></div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    let snapshot = null;
+    let currentTab = 'semantic';
+
+    function setTab(tab, el) {
+      currentTab = tab;
+      document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+      el.classList.add('active');
+      renderMemory();
+    }
+
+    function renderMemory() {
+      const container = document.getElementById('memory-body');
+      if (!snapshot) return;
+
+      if (currentTab === 'semantic') {
+        const rows = snapshot.semantic_facts.filter(f => f.superseded_by === null);
+        if (!rows.length) { container.innerHTML = '<div class="empty">No active semantic facts</div>'; return; }
+        container.innerHTML = `<table><thead><tr><th>Entity</th><th>Field</th><th>Value</th><th>Ver</th></tr></thead><tbody>` +
+          rows.map(r => `<tr><td class="mono">${r.entity}</td><td class="mono">${r.field}</td><td>${r.value}</td><td class="mono">v${r.version}</td></tr>`).join('') +
+          `</tbody></table>`;
+      } else if (currentTab === 'episodic') {
+        const rows = snapshot.episodic_events;
+        if (!rows.length) { container.innerHTML = '<div class="empty">No episodic events</div>'; return; }
+        container.innerHTML = `<table><thead><tr><th>ID</th><th>Type</th><th>Result</th><th>Tier</th></tr></thead><tbody>` +
+          rows.map(r => `<tr><td class="mono">${r.event_id}</td><td class="mono">${r.event_type}</td><td class="mono">${r.result}</td><td class="mono">T${r.tier}</td></tr>`).join('') +
+          `</tbody></table>`;
+      } else {
+        const rows = snapshot.procedural_routines.filter(r => r.status === 'active');
+        if (!rows.length) { container.innerHTML = '<div class="empty">No active routines</div>'; return; }
+        container.innerHTML = `<table><thead><tr><th>ID</th><th>Name</th><th>Trigger</th><th>Ver</th></tr></thead><tbody>` +
+          rows.map(r => `<tr><td class="mono">${r.routine_id}</td><td>${r.name}</td><td class="mono">${r.trigger}</td><td class="mono">v${r.version}</td></tr>`).join('') +
+          `</tbody></table>`;
+      }
+    }
+
+    function renderTraces() {
+      const container = document.getElementById('trace-body');
+      if (!snapshot || !snapshot.decision_traces.length) {
+        container.innerHTML = '<div class="empty">No decision traces recorded</div>';
+        return;
+      }
+      container.innerHTML = [...snapshot.decision_traces].reverse().map(t => `
+        <div class="trace-item">
+          <div class="trace-top">
+            <span>${t.decision_id} // ${t.stage}</span>
+            <span style="color: ${t.outcome_status === 'delivered' ? 'var(--emerald)' : 'var(--crimson)'}">${t.outcome_status.toUpperCase()}</span>
+          </div>
+          <div>${t.explanation}</div>
+          <div class="trace-hash">prev:${t.prev_hash.slice(0, 10)} -> hash:${t.entry_hash.slice(0, 10)}</div>
+        </div>
+      `).join('');
+    }
+
+    async function refresh() {
+      const [metrics, snap] = await Promise.all([
+        fetch('/api/metrics').then(r => r.json()),
+        fetch('/api/snapshot').then(r => r.json())
+      ]);
+      snapshot = snap;
+      document.getElementById('kpi-facts').textContent = metrics.semantic_facts_active;
+      document.getElementById('kpi-stale').textContent = (metrics.stale_fact_rate * 100).toFixed(1) + '%';
+      document.getElementById('kpi-perm').textContent = metrics.episodic_permanent_total;
+      document.getElementById('kpi-traces').textContent = metrics.decision_traces_total;
+
+      const pill = document.getElementById('chain-pill');
+      pill.textContent = metrics.decision_chain_valid ? 'CHAIN: VERIFIED' : 'CHAIN: TAMPERED';
+      pill.className = 'pill ' + (metrics.decision_chain_valid ? 'ok' : 'bad');
+
+      renderMemory();
+      renderTraces();
+      renderProjects();
+      renderGrants();
+    }
+
+    function renderGrants() {
+      const list = document.getElementById('grants-list');
+      const count = document.getElementById('grant-count');
+      const grants = (snapshot && snapshot.memory_grants) ? snapshot.memory_grants : [];
+      count.textContent = `${grants.length} GRANT${grants.length === 1 ? '' : 'S'}`;
+      if (!grants.length) { list.innerHTML = ''; return; }
+      list.innerHTML = `<table><thead><tr><th>Grant ID</th><th>Source Agent</th><th>Grantee Agent</th><th>Scope</th></tr></thead><tbody>` +
+        grants.map(g => `<tr><td class="mono">${g.grant_id}</td><td class="mono">${g.source_project_id}</td><td class="mono">${g.grantee_project_id}</td><td class="mono">${g.scope}</td></tr>`).join('') +
+        `</tbody></table>`;
+    }
+
+    async function grantAccess() {
+      const src = document.getElementById('grant-source').value.trim();
+      const dst = document.getElementById('grant-target').value.trim();
+      if (!src || !dst) return;
+      await fetch('/api/grants', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({source_project_id: src, grantee_project_id: dst, scope: 'all'})
+      });
+      await refresh();
+    }
+
+    async function mergeMemory() {
+      const src = document.getElementById('grant-source').value.trim();
+      const dst = document.getElementById('grant-target').value.trim();
+      if (!src || !dst) return;
+      await fetch('/api/merge', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({source_project_id: src, target_project_id: dst, node_id: 'local-node'})
+      });
+      await refresh();
+    }
+
+    function renderProjects() {
+      const list = document.getElementById('projects-list');
+      const count = document.getElementById('project-count');
+      const projects = (snapshot && snapshot.projects) ? snapshot.projects : [];
+      count.textContent = `${projects.length} PROJECT${projects.length === 1 ? '' : 'S'}`;
+      if (!projects.length) { list.innerHTML = ''; return; }
+      list.innerHTML = `<table><thead><tr><th>Project ID</th><th>Name</th><th>API Key</th><th>Created</th></tr></thead><tbody>` +
+        projects.map(p => `<tr><td class="mono">${p.project_id}</td><td>${p.name}</td><td class="mono">${p.api_key}</td><td class="mono">${p.created_at}</td></tr>`).join('') +
+        `</tbody></table>`;
+    }
+
+    async function createProject() {
+      const input = document.getElementById('project-name');
+      const name = input.value.trim();
+      if (!name) return;
+      const res = await fetch('/api/projects', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({name})
+      });
+      const data = await res.json();
+      if (res.ok) {
+        input.value = '';
+        document.getElementById('generated-key').textContent = data.api_key;
+        document.getElementById('curl-hint').textContent =
+          `curl -X POST http://127.0.0.1:8080/api/agent/ingest -H "X-API-Key: ${data.api_key}" -H "Content-Type: application/json" -d '{"entity":"App","field":"status","value":"active"}'`;
+        document.getElementById('key-box').classList.add('visible');
+        await refresh();
+      }
+    }
+
+    async function runCompact() {
+      await fetch('/api/compact', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({project_id: 'PROJECT-01'}) });
+      await refresh();
+    }
+
+    refresh();
+  </script>
+</body>
+</html>
