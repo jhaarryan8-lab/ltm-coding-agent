@@ -1,0 +1,15 @@
+services:
+  ltm-agent:
+    build: .
+    container_name: ltm-coding-agent
+    ports:
+      - "8080:8080"
+    volumes:
+      - ltm_data:/data
+    environment:
+      - LTM_DB_PATH=/data/ltm_agent.db
+      - LTM_LOG_LEVEL=INFO
+    restart: unless-stopped
+
+volumes:
+  ltm_data:
